@@ -56,8 +56,9 @@ export default function LoginPage() {
       <div className="relative z-10 w-full max-w-md p-6">
         <div className="text-center mb-8">
           {/* Logo */}
+   
           <div className="relative inline-block mb-6">
-           
+
               <Image 
                 src={logo} 
                 alt="Voice Studio Logo" 
@@ -91,7 +92,7 @@ export default function LoginPage() {
               <div className="space-y-2">
                 <Label htmlFor="email" className="text-gray-700 font-medium flex items-center gap-2">
                   <Mail className="h-4 w-4" />
-                  Email Address
+                  Email Address       <p className="text-[black]"> {process.env.MONGODB_URI}</p>
                 </Label>
                 <div className="relative">
                   <Input
