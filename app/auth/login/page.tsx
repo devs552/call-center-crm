@@ -26,7 +26,7 @@ export default function LoginPage() {
       e.preventDefault()
       setIsLoading(true)
       setError(null)
-
+ console.log(process.env.NEXT_PUBLIC_MONGODB_URI)
       try {
         const { user, error } = await signInWithPassword(email, password)
         if (error) throw error
@@ -92,7 +92,7 @@ export default function LoginPage() {
               <div className="space-y-2">
                 <Label htmlFor="email" className="text-gray-700 font-medium flex items-center gap-2">
                   <Mail className="h-4 w-4" />
-                  Email Address       <p className="text-[black]"> {process.env.MONGODB_URI}</p>
+                  Email Address       
                 </Label>
                 <div className="relative">
                   <Input
