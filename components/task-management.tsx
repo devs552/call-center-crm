@@ -388,7 +388,41 @@ if (filters.assignedTo && filters.assignedTo !== "all") {
     completed: { variant: "success", icon: <CheckCircle2 className="w-3 h-3" />, color: "bg-green-100 text-green-800 hover:bg-green-200" },
     cancelled: { variant: "destructive", icon: <XCircle className="w-3 h-3" />, color: "bg-red-100 text-red-800 hover:bg-red-200" }
   };
+  const handleBulkDelete = async () => {
+    if (selectedTasks.length === 0) {
+      toast({ title: "Error", description: "Please select tasks to delete", variant: "destructive" })
+      return
+    }
 
+    if (!confirm(`Are you sure you want to delete ${selectedTasks.length} task(s)? This action cannot be undone.`)) {
+      return
+    }
+
+    try {
+      // Delete each task using the same delete API
+      const deletePromises = selectedTasks.map(taskId => 
+        fetch(`/api/tasks/${taskId}`, { method: "DELETE" })
+      )
+      
+      const results = await Promise.all(deletePromises)
+      const failedDeletes = results.filter(res => !res.ok)
+      
+      if (failedDeletes.length > 0) {
+        toast({ 
+          title: "Partial Success", 
+          description: `${selectedTasks.length - failedDeletes.length} tasks deleted, ${failedDeletes.length} failed`, 
+          variant: "destructive" 
+        })
+      } else {
+        toast({ title: "Success", description: `${selectedTasks.length} tasks deleted successfully` })
+      }
+      
+      setSelectedTasks([])
+      fetchTasks()
+    } catch {
+      toast({ title: "Error", description: "Failed to delete tasks", variant: "destructive" })
+    }
+  }
   const getStatusBadge = (status: string) => {
     const allowedStatuses: StatusType[] = ["pending", "in-progress", "completed", "cancelled"];
     const normalizedStatus = allowedStatuses.includes(status as StatusType) ? status : "pending";
@@ -696,6 +730,18 @@ if (filters.assignedTo && filters.assignedTo !== "all") {
               >
                 <Users className="mr-2 h-4 w-4" />
                 Assign Selected ({selectedTasks.length})
+              </Button>
+               <Button 
+                onClick={async () => {
+                  await handleBulkDelete()
+                  setSelectedTasks([])
+                  setSelectN(0)
+                }} 
+                disabled={!bulkUser || selectedTasks.length === 0}
+                className="bg-gradient-to-r from-green-600 to-teal-600 hover:from-green-700 hover:to-teal-700"
+              >
+                <Users className="mr-2 h-4 w-4" />
+                 Delete Selected ({selectedTasks.length})
               </Button>
             </div>
           </CardContent>

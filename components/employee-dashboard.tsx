@@ -435,24 +435,9 @@ export function EmployeeDashboard({ user, profile }: EmployeeDashboardProps) {
                             </td>
                             
                             <td className="min-w-[160px] px-4 py-3">
-                              {editingTask === task._id ? (
-                                <select
-                                  className="border rounded-md p-2 text-sm w-full"
-                                  value={formData.status || "in-active"}
-                                  onChange={(e) =>
-                                    setFormData({ ...formData, status: e.target.value })
-                                  }
-                                >
-                                     <option value="in-active">In-active</option>
-                                  <option value="pending">Pending</option>
-                                  <option value="in-progress">In Progress</option>
-                                  <option value="completed">Completed</option>
-                                  <option value="cancelled">Cancelled</option>
-                               
-                                </select>
-                              ) : (
+                              {
                                 getStatusBadge(task.status)
-                              )}
+                              }
                             </td>
                             
                             <td className="min-w-[150px] px-4 py-3">
