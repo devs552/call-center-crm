@@ -157,7 +157,7 @@ export default function SignUpPage() {
                 <div className="mt-6 text-center text-sm">
                   <span className="text-slate-600">Already have an account? </span>
                   <Link href="/auth/login" className="text-blue-600 hover:text-blue-700 font-medium">
-                    Sign in
+                    Sign in {process.env.MONGODB_URI}
                   </Link>
                 </div>
               </form>
