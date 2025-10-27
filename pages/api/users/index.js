@@ -8,33 +8,17 @@ export default async function handler(req, res) {
   try {
     await connectToDatabase();
 
-    // ✅ Get token from Authorization header OR cookie
-    const authHeader = req.headers.authorization;
-    const token =
-      (authHeader && authHeader.split(" ")[1]) ||
-      req.cookies?.token;
+    // Fetch all users (exclude passwords)
+    const users = await User.find({}, "-password").lean();
 
-    if (!token) {
-      return res.status(401).json({ message: "No token, unauthorized" });
-    }
+    const ONLINE_MS = 5 * 60 * 1000; // 5 minutes
+    const enhanced = (users || []).map((u) => {
+      const last = u.lastSeen ? new Date(u.lastSeen).getTime() : 0;
+      const isOnline = last && Date.now() - last < ONLINE_MS;
+      return { ...u, isOnline };
+    });
 
-    // ✅ Verify JWT
-    let decoded;
-    try {
-      decoded = jwt.verify(token, process.env.JWT_SECRET);
-    } catch (err) {
-      return res.status(401).json({ message: "Invalid or expired token" });
-    }
-
-    // ✅ Optional: Only allow admins
-    // if (decoded.profile !== "admin") {
-    //   return res.status(403).json({ message: "Forbidden" });
-    // }
-
-    // ✅ Fetch all users (exclude passwords)
-    const users = await User.find({}, "-password");
-
-    return res.status(200).json({ users });
+    return res.status(200).json({ users: enhanced });
   } catch (err) {
     console.error("Get users error:", err);
     res.status(500).json({ message: "Server error" });

@@ -6,6 +6,7 @@ import { Analytics } from "@vercel/analytics/next"
 import { Toaster } from "@/components/ui/toaster"
 import { Suspense } from "react"
 import "./globals.css"
+import Heartbeat from "@/components/heartbeat"
 
 export const metadata: Metadata = {
   title: "Voice Studio CRM",
@@ -22,8 +23,9 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
-      <body className="font-sans antialiased">
+    <html lang="en">
+      <body>
+        <Heartbeat />
         <Suspense fallback={null}>
           {children}
           <Toaster />

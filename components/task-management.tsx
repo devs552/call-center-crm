@@ -128,14 +128,26 @@ export function TaskManagement({setempChange}: {setempChange: (val: boolean) => 
     status: "",
     region: "",
     assignedTo: "",
-    dateFrom: new Date().toISOString().split('T')[0], // Today's date
-    dateTo: new Date().toISOString().split('T')[0], // Today's date
+    // dateFrom = today, dateTo = next day by default
+    dateFrom: (() => {
+      const now = new Date()
+      return now.toISOString().split("T")[0]
+    })(),
+    dateTo: (() => {
+      const now = new Date()
+      const next = new Date(now.getTime() + 24 * 60 * 60 * 1000)
+      return next.toISOString().split("T")[0]
+    })(),
     pack: "",
     area: ""
   })
 
   // Add state for N
   const [selectN, setSelectN] = useState<number>(0)
+
+  // pagination / perf
+  const PAGE_SIZE = 20
+  const [currentPage, setCurrentPage] = useState<number>(1)
 
   // Mock toast function for demo
   const toast = ({ title, description, variant }: { title: string; description: string; variant?: string }) => {
@@ -232,7 +244,7 @@ if (filters.assignedTo && filters.assignedTo !== "all") {
       region: "",
       assignedTo: "",
       dateFrom: new Date().toISOString().split('T')[0],
-      dateTo: new Date().toISOString().split('T')[0],
+      dateTo: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       pack: "",
       area: ""
     })
@@ -333,16 +345,31 @@ if (filters.assignedTo && filters.assignedTo !== "all") {
     if (!selectedTask) return
     setIsUpdating(true)
     try {
+      // build payload: merge original task to ensure taskCreationTime is preserved
+      const payload: any = {
+        ...selectedTask,
+        ...editForm,
+      }
+
+      // normalize assignedTo: empty string -> null
+      if (payload.assignedTo === "" || payload.assignedTo === undefined) {
+        payload.assignedTo = null
+      }
+
+      // ensure taskCreationTime preserved
+      payload.taskCreationTime = selectedTask.taskCreationTime || payload.taskCreationTime || new Date().toISOString()
+
       const res = await fetch(`/api/tasks/${selectedTask._id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editForm),
+        body: JSON.stringify(payload),
       })
       if (!res.ok) throw new Error("Update failed")
       toast({ title: "Success", description: "Task updated successfully" })
       setIsUpdateModalOpen(false)
       fetchTasks()
-    } catch {
+    } catch (err) {
+      console.error(err)
       toast({ title: "Error", description: "Failed to update task", variant: "destructive" })
     } finally {
       setIsUpdating(false)
@@ -360,22 +387,30 @@ if (filters.assignedTo && filters.assignedTo !== "all") {
       const res = await fetch("/api/tasks/assign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ taskIds: selectedTasks, userId: bulkUser }),
+        body: JSON.stringify({ taskIds: selectedTasks, userId: bulkUser, updateCreation: true })
       })
-      if (!res.ok) throw new Error("Bulk assign failed")
+
+      const text = await res.text()
+      if (!res.ok) {
+        console.error("Bulk assign failed:", res.status, text)
+        throw new Error(text || "Bulk assign failed")
+      }
+
       toast({ title: "Success", description: "Tasks assigned successfully" })
       setSelectedTasks([])
       setBulkUser("")
       fetchTasks()
-    } catch {
+    } catch (err) {
+      console.error("Bulk assign error:", err)
       toast({ title: "Error", description: "Failed to assign tasks", variant: "destructive" })
     }
   }
 
   // Select all filtered tasks
   const handleSelectAll = (checked: boolean) => {
+    // only select/deselect tasks currently rendered (paginated) to avoid selecting thousands
     if (checked) {
-      setSelectedTasks(filteredTasks.map(task => task._id))
+      setSelectedTasks(paginatedTasks.map((task) => task._id))
     } else {
       setSelectedTasks([])
     }
@@ -459,6 +494,17 @@ if (filters.assignedTo && filters.assignedTo !== "all") {
       </div>
     )
   }
+
+  // derive paginated tasks to render (only render 20 rows -> faster)
+  const paginatedTasks = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE
+    return filteredTasks.slice(start, start + PAGE_SIZE)
+  }, [filteredTasks, currentPage])
+
+  // reset to first page when filters change / tasks change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [filters.search, filters.status, filters.region, filters.pack, filters.area, filters.assignedTo, tasks.length])
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-6">
@@ -765,7 +811,8 @@ if (filters.assignedTo && filters.assignedTo !== "all") {
                       {bulkUser.length > 0 && (
                         <input
                           type="checkbox"
-                          checked={selectedTasks.length === filteredTasks.length && filteredTasks.length > 0}
+                          // header checkbox controls only current page
+                          checked={paginatedTasks.length > 0 && paginatedTasks.every(t => selectedTasks.includes(t._id))}
                           onChange={(e) => handleSelectAll(e.target.checked)}
                           className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
                         />
@@ -789,7 +836,7 @@ if (filters.assignedTo && filters.assignedTo !== "all") {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredTasks.map((task) => (
+                  {paginatedTasks.map((task) => (
                     <TableRow key={task._id} className="hover:bg-gray-50/80 transition-colors">
                       <TableCell>
                         {bulkUser.length > 0 && (
@@ -964,6 +1011,45 @@ if (filters.assignedTo && filters.assignedTo !== "all") {
                   )}
                 </TableBody>
               </Table>
+            </div>
+
+            {/* Pagination controls for tasks */}
+            <div className="flex items-center justify-between px-4 py-3 border-t bg-white">
+              <div className="text-sm text-gray-600">
+                Showing {(currentPage - 1) * PAGE_SIZE + 1} - {Math.min(currentPage * PAGE_SIZE, filteredTasks.length)} of {filteredTasks.length} filtered
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 rounded-md bg-white border text-sm disabled:opacity-50"
+                >
+                  Prev
+                </button>
+                {Array.from({ length: Math.ceil(filteredTasks.length / PAGE_SIZE) }).map((_, i) => {
+                  const page = i + 1
+                  if (Math.abs(page - currentPage) > 5 && page !== 1 && page !== Math.ceil(filteredTasks.length / PAGE_SIZE)) {
+                    // show only nearby pages to keep UI compact
+                    return null
+                  }
+                  return (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page)}
+                      className={`px-3 py-1 rounded-md text-sm ${page === currentPage ? "bg-blue-600 text-white" : "bg-white border"}`}
+                    >
+                      {page}
+                    </button>
+                  )
+                })}
+                <button
+                  onClick={() => setCurrentPage((p) => Math.min(Math.ceil(filteredTasks.length / PAGE_SIZE), p + 1))}
+                  disabled={currentPage === Math.ceil(filteredTasks.length / PAGE_SIZE)}
+                  className="px-3 py-1 rounded-md bg-white border text-sm disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </div>
             </div>
           </CardContent>
         </Card>

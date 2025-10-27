@@ -23,30 +23,41 @@ import { EmployeeManagement } from "./employee-management"
 import { TaskManagement } from "./task-management"
 
 interface Profile {
-  id: string
+  _id?: string
+  id?: string
   email: string
   full_name: string
+  fullName?: string
+  name?: string
   role: string
   created_at: string
+  // optional properties used in the dashboard logic
+  lastLogin?: string | number | Date
+  isOnline?: boolean
+  isActive?: boolean
 }
 
 interface Task {
-  taskCreationTime: string | number | Date
-  assignedTo: any
-  contact: number 
-  name: string 
-  _id: null | undefined
-  id: string
-  title: string
-  description: string
-  phone_number: string
-  customer_name: string
-  priority: string
-  status: string
-  assigned_to: string
-  created_by: string
-  created_at: string
-  notes: string
+  _id: string
+  id?: string
+  Pack?: string
+  region?: string
+  landline?: string
+  mobile?: string
+  contact?: string | number
+  name?: string
+  title?: string
+  description?: string
+  phone_number?: string
+  customer_name?: string
+  priority?: string
+  status?: string
+  assignedTo?: any
+  assigned_to?: string
+  created_by?: string
+  created_at?: string
+  taskCreationTime?: string | number | Date
+  notes?: string
   assignee_name?: string
 }
 
@@ -59,6 +70,9 @@ interface AdminDashboardProps {
 export function AdminDashboard({ user, profile }: AdminDashboardProps) {
   const [employees, setEmployees] = useState<Profile[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
+  const [allTasks, setAllTasks] = useState<Task[]>([])
+  const [currentPage, setCurrentPage] = useState<number>(1)
+  const PAGE_SIZE = 10
 
  const [empChange, setEmpChange] = useState(false)
   const [stats, setStats] = useState({
@@ -79,9 +93,13 @@ export function AdminDashboard({ user, profile }: AdminDashboardProps) {
       console.log("users here", result)
 
       const newusers = result.users || []
-    // const employeeList = newusers.filter((u: Profile) => u.role === "employee")
-
-      setEmployees(newusers)
+      // only show users with role "employee" and who are active
+      const filtered = (newusers || []).filter((u: any) => {
+        const role = (u.role || "").toString().toLowerCase()
+        const isActive = typeof u.isActive === "boolean" ? u.isActive : true
+        return role === "employee" && isActive
+      })
+      setEmployees(filtered)
     } catch (error) {
       console.error("Error fetching employees:", error)
     }
@@ -93,8 +111,8 @@ export function AdminDashboard({ user, profile }: AdminDashboardProps) {
     // Fetch tasks from backend
     const taskRes = await fetch("/api/tasks", { cache: "no-store" });
     const taskData = await taskRes.json();
-    let TaskLength =  taskData.tasks || taskData || [];
-    let taskList = taskData.tasks || taskData || [];
+    const TaskLength = taskData.tasks || taskData || []; // full list
+    let taskList = TaskLength.slice() // copy full list
 
     // ✅ Sort by creation time (latest first) and keep only last 10
     taskList = taskList
@@ -108,11 +126,19 @@ export function AdminDashboard({ user, profile }: AdminDashboardProps) {
     // Fetch employees from backend
     const userRes = await fetch("/api/users", { cache: "no-store" });
     const userData = await userRes.json();
-    const employeeList = userData.users || userData || [];
-
+    const employeeListRaw = userData.users || userData || [];
+    const employeeList = (employeeListRaw || []).filter((u: any) => {
+      const role = (u.role || "").toString().toLowerCase()
+      const isActive = typeof u.isActive === "boolean" ? u.isActive : true
+      return role === "employee" && isActive
+    });
+ 
     setTasks(taskList);
+    setAllTasks(TaskLength);
     setEmployees(employeeList);
-
+    // reset to first page when employee list changes
+    setCurrentPage(1);
+ 
     setStats({
       totalEmployees: employeeList.length,
       totalTasks: TaskLength.length,
@@ -126,7 +152,11 @@ export function AdminDashboard({ user, profile }: AdminDashboardProps) {
   }
 }, [profile.email]);
 
-
+// keep currentPage valid when employees length changes
+useEffect(() => {
+  const totalPages = Math.max(1, Math.ceil(employees.length / PAGE_SIZE))
+  if (currentPage > totalPages) setCurrentPage(totalPages)
+}, [employees.length, currentPage])
 
   useEffect(() => {
     if(empChange === false){
@@ -252,7 +282,7 @@ export function AdminDashboard({ user, profile }: AdminDashboardProps) {
                   <p className="font-medium text-slate-900 text-sm">{profile.full_name}</p>
                   <p className="text-xs text-slate-600">{profile.email}</p>
                 </div>
-                <div className="h-8 w-8 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center text-white font-semibold text-sm">
+                <div className="h-8 w-8 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center text-white font-semibold">
                   {profile.full_name?.charAt(0)?.toUpperCase()}
                 </div>
               </div>
@@ -366,7 +396,7 @@ export function AdminDashboard({ user, profile }: AdminDashboardProps) {
             <Card className="bg-white bg-opacity-80 backdrop-blur-sm shadow-xl border-0 rounded-2xl overflow-hidden">
               <CardHeader className="bg-gradient-to-r from-slate-50 to-blue-50 border-b border-slate-100">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-xl font-semibold text-slate-800">Recent Tasks</CardTitle>
+                  <CardTitle className="text-xl font-semibold text-slate-800">Employee Task Report</CardTitle>
                   {/* <div className="flex items-center space-x-2">
                     <Button variant="ghost" size="sm">
                       <Search className="h-4 w-4" />
@@ -378,55 +408,143 @@ export function AdminDashboard({ user, profile }: AdminDashboardProps) {
                 </div>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="divide-y divide-slate-100">
-                  {tasks.map((task, index) => (
-                    <div 
-                      key={task._id} 
-                      className="p-6 hover:bg-slate-50 transition-colors duration-200 group"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center space-x-3 mb-2">
-                            <h3 className="font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
-                              {task.name}
-                            </h3>
-                            {/* <span className={`px-2 py-1 rounded-full text-xs font-medium border ${getPriorityColor(task.priority)}`}>
-                              {index+1}
-                            </span> */}
+              {/* Employee updates: show per-employee counts for in-progress, completed, cancelled */}
+              <div className="divide-y divide-slate-100">
+                {employees.length === 0 ? (
+                  <div className="p-6 text-sm text-slate-500">No employees found</div>
+                ) : (
+                  // paginate employees
+                  employees
+                    ?.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+                    .map((emp) => {
+                      // helper to safely extract assigned id as string
+                      const getAssignedId = (t: Task) => {
+                        if (!t || t.assignedTo == null) return null
+                        if (typeof t.assignedTo === "object") return String(t.assignedTo._id ?? t.assignedTo)
+                        return String(t.assignedTo)
+                      }
+
+                      const empIdStr = String(emp._id ?? emp.id ?? "")
+                      // use full task list for accurate counts
+                      const empTasks = allTasks.filter((t: Task) => getAssignedId(t) === empIdStr)
+
+                      // normalize status (handle underscores / different spellings)
+                      const normalize = (s?: string) =>
+                        (s || "").toString().toLowerCase().replace(/_/g, "-")
+
+                      const completedCount = empTasks.filter((t) => normalize(t.status) === "completed").length
+                      const cancelledCount = empTasks.filter((t) => {
+                        const s = normalize(t.status)
+                        return s === "cancelled" || s === "canceled"
+                      }).length
+
+                      // in-progress = assigned to this employee and not completed/cancelled OR explicit in-progress
+                      const inProgressCount = empTasks.filter((t) => {
+                        const s = normalize(t.status)
+
+                        if (s === "in-progress") return true
+                        // if assignedTo exists and points to this employee, count as in-progress
+                        return getAssignedId(t) === empIdStr
+                      }).length
+
+                      // determine online status: prefer explicit flag, else derive from lastLogin (online if within last 5 minutes)
+                      const isOnline = (() => {
+                        if (typeof (emp as any).isOnline === "boolean") return (emp as any).isOnline
+                        if (emp.lastLogin) {
+                          const last = new Date(emp.lastLogin).getTime()
+                          return Date.now() - last < 5 * 60 * 1000 // 5 minutes
+                        }
+                        // fallback to isActive flag if present
+                        return typeof (emp as any).isActive === "boolean" ? (emp as any).isActive : false
+                      })()
+
+                     return (
+                       <div key={emp._id} className="p-6 hover:bg-slate-50 transition-colors duration-200 group flex items-center justify-between">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-3">
+                              <div className="relative">
+                                <div className="h-10 w-10 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center text-white font-semibold">
+                                  {emp.full_name?.charAt(0)?.toUpperCase() || emp.fullName?.charAt(0)?.toUpperCase() || emp.name?.charAt(0)?.toUpperCase()}
+                                </div>
+                                <span
+                                  title={isOnline ? "Online" : "Offline"}
+                                  className={`absolute -bottom-0.5 -right-0.5 inline-block h-3 w-3 rounded-full ring-2 ring-white ${isOnline ? "bg-green-400" : "bg-gray-300"}`}
+                                />
+                              </div>
+                              <div className="truncate">
+                                <div className="font-semibold text-slate-900 truncate">
+                                  {emp.full_name || emp.fullName || emp.name || "Unnamed"}
+                                </div>
+                                <div className="text-xs text-slate-500 truncate">{emp.email}</div>
+                              </div>
+                            </div>
                           </div>
-                          <div className="space-y-1">
-                            <p className="text-sm text-slate-600 font-medium">
-                              {task.customer_name}
-                            </p>
-                            <p className="text-sm text-slate-500 flex items-center">
-                              <Phone className="h-3 w-3 mr-1" />
-                              {task.contact}
-                            </p>
-                            <p className="text-sm text-slate-500 flex items-center">
-                              <Users className="h-3 w-3 mr-1" />
-                              Assigned to:  {task?.assignedTo?.email ?? "Unassigned"}
-                            </p>
-                          </div>
-                        </div>
-                        
-                        <div className="flex items-center space-x-3">
-                          <div className="text-right">
-                            <span className={`px-3 py-1 rounded-full text-sm font-medium border ${getStatusColor(task.status)}`}>
-                              {task.status.replace("_", " ")}
+                          
+                          <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-800 border border-blue-100">
+                              In-progress
                             </span>
-                            <p className="text-xs text-slate-400 mt-1">
-                              {new Date(task.taskCreationTime).toLocaleDateString()}
-                            </p>
+                            <div className="text-lg font-bold text-slate-800 w-8 text-center">{inProgressCount}</div>
                           </div>
-                          {/* <Button variant="ghost" size="sm" className="opacity-0 group-hover:opacity-100 transition-opacity">
-                            <MoreVertical className="h-4 w-4" />
-                          </Button> */}
+
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-green-50 text-green-800 border border-green-100">
+                              Completed
+                            </span>
+                            <div className="text-lg font-bold text-slate-800 w-8 text-center">{completedCount}</div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-red-50 text-red-800 border border-red-100">
+                              Cancelled
+                            </span>
+                            <div className="text-lg font-bold text-slate-800 w-8 text-center">{cancelledCount}</div>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })
+                )}
+              </div>
+              {/* Pagination controls */}
+              {employees.length > PAGE_SIZE && (
+                <div className="flex items-center justify-end gap-3 p-4 border-t bg-slate-50">
+                  <div className="text-sm text-slate-600">
+                    Showing {(currentPage - 1) * PAGE_SIZE + 1} - {Math.min(currentPage * PAGE_SIZE, employees.length)} of {employees.length}
+                  </div>
+                  <div className="flex items-center space-x-1">
+                    <button
+                      className="px-3 py-1 rounded-md bg-white border text-sm disabled:opacity-50"
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      disabled={currentPage === 1}
+                    >
+                      Prev
+                    </button>
+                    {/* simple page buttons */}
+                    {Array.from({ length: Math.ceil(employees.length / PAGE_SIZE) }).map((_, i) => {
+                      const page = i + 1
+                      return (
+                        <button
+                          key={page}
+                          onClick={() => setCurrentPage(page)}
+                          className={`px-3 py-1 rounded-md text-sm ${page === currentPage ? "bg-blue-600 text-white" : "bg-white border"}`}
+                        >
+                          {page}
+                        </button>
+                      )
+                    })}
+                    <button
+                      className="px-3 py-1 rounded-md bg-white border text-sm disabled:opacity-50"
+                      onClick={() => setCurrentPage((p) => Math.min(Math.ceil(employees.length / PAGE_SIZE), p + 1))}
+                      disabled={currentPage === Math.ceil(employees.length / PAGE_SIZE)}
+                    >
+                      Next
+                    </button>
+                  </div>
                 </div>
-              </CardContent>
+              )}
+             </CardContent>
             </Card>
           </TabsContent>
 

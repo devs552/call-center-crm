@@ -84,15 +84,34 @@ export function EmployeeManagement({setempChange}: {setempChange: React.Dispatch
     try {
       const res = await fetch(`/api/users`)
       const data = await res.json()
-      // Add mock data for active status and additional info
-      const enhancedEmployees = data.users.map((emp: Profile, index: number) => ({
+
+      // fetch tasks and normalize response shape
+      const taskRes = await fetch(`/api/tasks`)
+      const taskData = await taskRes.json()
+      const tasks: any[] = Array.isArray(taskData) ? taskData : (taskData.tasks || taskData || [])
+
+      // build map of assigned counts by employee id
+      const counts: Record<string, number> = {}
+      const getAssignedId = (t: any) => {
+        if (!t || t.assignedTo == null) return null
+        if (typeof t.assignedTo === "object") return String(t.assignedTo._id ?? t.assignedTo)
+        return String(t.assignedTo)
+      }
+      tasks.forEach((t) => {
+        const id = getAssignedId(t)
+        if (id) counts[id] = (counts[id] || 0) + 1
+      })
+
+      // enhance employees with real taskCount (fallback to 0)
+      const enhancedEmployees = (data.users || []).map((emp: Profile) => ({
         ...emp,
-        isActive: Math.random() > 0.3, // Random active status for demo
-        lastLogin: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
-        taskCount: Math.floor(Math.random() * 20) + 1
+        isActive: Math.random() > 0.3,
+        lastLogin: emp.lastLogin ?? new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
+        taskCount: counts[String(emp._id ?? emp._id ?? "")] ?? 0,
       }))
+
       setEmployees(enhancedEmployees)
-     setempChange(true)
+      setempChange(true)
     } catch (error) {
       toast({
         title: "Error",
@@ -462,8 +481,8 @@ export function EmployeeManagement({setempChange}: {setempChange: React.Dispatch
                               <span className="truncate">{employee.email}</span>
                             </div>
                             <div className="flex items-center gap-2 text-gray-600">
-                              
-                              <span>Rs{employee.salary.toLocaleString()}/year</span>
+                              <Users className="h-4 w-4 flex-shrink-0" />
+                              <span className="truncate">{(employee.taskCount ?? 0) + " assigned task" + (employee.taskCount === 1 ? "" : "s")}</span>
                             </div>
                             <div className="flex items-center gap-2 text-gray-500">
                               <Calendar className="h-4 w-4 flex-shrink-0" />
