@@ -820,8 +820,10 @@ if (filters.assignedTo && filters.assignedTo !== "all") {
                     </TableHead>
                     <TableHead>Name/ID</TableHead>
                     <TableHead>Pack/Region</TableHead>
+                      <TableHead>Closed</TableHead>
                     <TableHead>Location</TableHead>
                     <TableHead>Contact</TableHead>
+                      <TableHead>Landline</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Assigned To</TableHead>
                     <TableHead>Created</TableHead>
@@ -878,6 +880,16 @@ if (filters.assignedTo && filters.assignedTo !== "all") {
                           )}
                         </div>
                       </TableCell>
+                        <TableCell>
+                        <div className="space-y-1 truncate">
+                          {true && (
+                            <div className="text-sm font-medium text-blue-600">
+                              {task.closed || "N/A"}
+                            </div>
+                          )}
+                         
+                        </div>
+                      </TableCell>
                       <TableCell>
                         <div className="space-y-1 text-sm truncate">
                           {task.area && (
@@ -899,14 +911,22 @@ if (filters.assignedTo && filters.assignedTo !== "all") {
                         <div className="space-y-1 text-sm truncate">
                           {true && (
                             <div className="flex items-center gap-1">
-                              <Smartphone className="w-3 h-3 text-gray-400" />
+                               
+                               <Smartphone className="w-3 h-3 text-gray-400" />
                               {task.contact || "N/A"}
                             </div>
                           )}
+                         
+                        </div>
+                      </TableCell>
+                        <TableCell>
+                        <div className="space-y-1 text-sm truncate">
+                      
                           {task.landline && (
                             <div className="flex items-center gap-1">
-                              <Phone className="w-3 h-3 text-gray-400" />
-                              {task.landline}
+                         
+                                  <Phone className="w-3 h-3 text-gray-400" />
+                              {task.landline} 
                             </div>
                           )}
                         </div>
